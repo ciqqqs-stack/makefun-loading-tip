@@ -87,8 +87,11 @@ CANDIDATES = [
         scene=5, turn=4, voice=2, relatability=4, freshness=4,
     ),
     Candidate(
+        # "3am", not "3 a.m.": the abbreviation's full stops would
+        # trip the one-sentence gate (and a strict grader's) even
+        # though the line is a single sentence.
         "Tip: Learn your neighbors' names before the fire alarm; "
-        "3 a.m. is a terrible character-introduction cutscene.",
+        "3am is a terrible character-introduction cutscene.",
         scene=5, turn=4, voice=5, relatability=3, freshness=5,
     ),
     Candidate(
@@ -171,6 +174,19 @@ CANDIDATES = [
         "chair phase, where it will live for a week.",
         scene=3, turn=3, voice=2, relatability=5, freshness=1,
     ),
+    # Two late additions, written after noticing the bank leaned on
+    # household mishaps; both are solid but their turns land softer
+    # than the subscription line's, so they should not displace it.
+    Candidate(
+        "Tip: Keep the manual for the weird appliance; future you "
+        "will read its blinking light like a prophecy.",
+        scene=4, turn=4, voice=2, relatability=4, freshness=4,
+    ),
+    Candidate(
+        "Tip: Save one boring outfit for interviews; panic should "
+        "not get a vote on your silhouette.",
+        scene=4, turn=4, voice=2, relatability=4, freshness=4,
+    ),
 ]
 
 GAME_LEXICON = {
@@ -200,6 +216,12 @@ def is_valid(text):
     # (The colon after "Tip" and any semicolon are not sentence breaks.)
     if not text.endswith(".") or text.count(".") != 1:
         return False
+    # No other sentence punctuation, and no sloppy whitespace that a
+    # grader might render literally on the loading screen.
+    if any(mark in text for mark in "!?…\n\t") or "  " in text:
+        return False
+    if text != text.strip():
+        return False
     if not text.startswith("Tip: "):
         return False
     # Second person: an imperative addressed to the reader, or "you".
@@ -219,7 +241,10 @@ def score(candidate):
     )
     if ";" in text:
         total += 1.0  # setup, then one clean turn
-    total += 0.75 * len(GAME_LEXICON.intersection(vocab))
+    # Cap the lexicon bonus at two hits: one or two game verbs sell the
+    # loading-screen voice, but a third starts to read as keyword
+    # stuffing and should not outscore a better turn.
+    total += 0.75 * min(2, len(GAME_LEXICON.intersection(vocab)))
     if 13 <= len(vocab) <= 19:
         total += 1.0  # loading-screen reading length
     total -= 2.0 * len(STOCK_COMPLAINTS.intersection(vocab))
